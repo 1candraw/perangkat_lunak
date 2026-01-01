@@ -5,7 +5,7 @@ namespace App\Controllers;
 use App\Models\AssetModel;
 use App\Models\KategoriModel;
 use App\Models\KondisiModel;
-use App\Models\EntitasModel;   
+use App\Models\EntitasModel;
 use App\Models\ActivityModel;
 use App\Models\LokasiModel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -30,7 +30,7 @@ class AssetController extends BaseController
         $this->entitasModel  = new EntitasModel();
         $this->lokasiModel   = new LokasiModel();
         $this->activityModel = new ActivityModel();
-        $this->db            = \Config\Database::connect(); // ✅ tambahkan koneksi DB
+        $this->db            = \Config\Database::connect();
     }
 
     public function index()
@@ -77,7 +77,7 @@ class AssetController extends BaseController
         $data['lokasi']   = $this->lokasiModel->findAll();
         $data['status']   = $status;
         $data['keyword']  = $keyword;
-        $data['entitasId']= $entitasId;
+        $data['entitasId'] = $entitasId;
         $data['lokasiId'] = $lokasiId;
 
         return view('assets/index', $data);
@@ -85,6 +85,21 @@ class AssetController extends BaseController
 
     public function store()
     {
+        // 1. Validasi Input agar tidak error Duplicate Entry
+        if (!$this->validate([
+            'kode_asset' => [
+                'rules'  => 'required|is_unique[assets.kode_asset]',
+                'errors' => [
+                    'required'  => 'No Asset wajib diisi.',
+                    'is_unique' => 'No Asset sudah terdaftar, gunakan kode lain.'
+                ]
+            ],
+            'nama_item' => 'required',
+            'harga_beli' => 'required', // Wajibkan harga agar depresiasi jalan
+        ])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
         $foto = $this->request->getFile('foto');
         $fotoName = null;
 
@@ -102,6 +117,11 @@ class AssetController extends BaseController
             'kondisi_id'  => $this->request->getPost('kondisi_id'),
             'entitas_id'  => $this->request->getPost('entitas_id'),
             'lokasi_id'   => $this->request->getPost('lokasi_id'),
+            // ✅ DATA KEUANGAN DISIMPAN DISINI
+            'harga_beli'    => str_replace(['Rp', '.', ','], '', $this->request->getPost('harga_beli')), // Bersihkan format rupiah jika ada
+            'tanggal_beli'  => $this->request->getPost('tanggal_beli'),
+            'nilai_sisa'    => str_replace(['Rp', '.', ','], '', $this->request->getPost('nilai_sisa')),
+            'umur_ekonomis' => $this->request->getPost('umur_ekonomis'),
             'status'      => 'tersedia',
             'foto'        => $fotoName
         ];
@@ -124,6 +144,13 @@ class AssetController extends BaseController
 
     public function update($id)
     {
+        // Validasi kode asset unik (kecuali milik diri sendiri)
+        if (!$this->validate([
+            'kode_asset' => "required|is_unique[assets.kode_asset,id,{$id}]",
+        ])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
         $data = [
             'nama_item'   => $this->request->getPost('nama_item'),
             'kode_asset'  => $this->request->getPost('kode_asset'),
@@ -133,8 +160,20 @@ class AssetController extends BaseController
             'kondisi_id'  => $this->request->getPost('kondisi_id'),
             'entitas_id'  => $this->request->getPost('entitas_id'),
             'lokasi_id'   => $this->request->getPost('lokasi_id'),
-            'status'      => $this->request->getPost('status'),
+            // ✅ UPDATE DATA KEUANGAN
+            'harga_beli'    => str_replace(['Rp', '.', ','], '', $this->request->getPost('harga_beli')),
+            'tanggal_beli'  => $this->request->getPost('tanggal_beli'),
+            'nilai_sisa'    => str_replace(['Rp', '.', ','], '', $this->request->getPost('nilai_sisa')),
+            'umur_ekonomis' => $this->request->getPost('umur_ekonomis'),
+            'status'        => $this->request->getPost('status'),
         ];
+
+        $foto = $this->request->getFile('foto');
+        if ($foto && $foto->isValid() && !$foto->hasMoved()) {
+            $fotoName = $foto->getRandomName();
+            $foto->move(FCPATH . 'uploads', $fotoName);
+            $data['foto'] = $fotoName;
+        }
 
         $this->assetModel->update($id, $data);
 
@@ -253,5 +292,21 @@ class AssetController extends BaseController
         header("Content-Disposition: attachment; filename=\"$filename\"");
         $writer->save("php://output");
         exit;
+    }
+
+    // ✅ UPDATE: Menggunakan View untuk menampilkan hasil
+    public function depresiasi($id)
+    {
+        $depresiasi = $this->assetModel->hitungDepresiasi($id);
+
+        // Tetap ambil data aset dasar untuk jaga-jaga kalau depresiasi null (agar View bisa menampilkan nama aset di pesan error)
+        $asset = $this->assetModel->find($id);
+
+        $data = [
+            'depresiasi' => $depresiasi,
+            'asset'      => $asset
+        ];
+
+        return view('assets/depresiasi_view', $data);
     }
 }

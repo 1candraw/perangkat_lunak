@@ -62,8 +62,15 @@ $routes->group('assets', ['filter' => 'auth'], function ($routes) {
     $routes->post('update/(:num)', 'AssetController::update/$1');
     $routes->get('delete/(:num)', 'AssetController::delete/$1');
     $routes->get('detail/(:num)', 'AssetController::detail/$1');
+
+    // ✅ Routes Tambahan (Depresiasi & Import)
     $routes->get('template', 'AssetController::template');
+    $routes->post('import', 'AssetController::import');
 });
+
+// ✅ Route khusus depresiasi (agar URL-nya 'asset/depresiasi/1')
+$routes->get('asset/depresiasi/(:num)', 'AssetController::depresiasi/$1', ['filter' => 'auth']);
+
 
 // ========== PIC ASSETS ==========
 $routes->group('picassets', ['filter' => 'auth'], function ($routes) {
@@ -90,7 +97,7 @@ $routes->group('activities', ['filter' => 'auth'], function ($routes) {
 $routes->get('report/export', 'Report::export', ['filter' => 'auth']);
 
 // ========== MAINTENANCE ==========
-$routes->group('maintenance', ['filter' => ['auth','role:admin,superadmin']], function ($routes) {
+$routes->group('maintenance', ['filter' => ['auth', 'role:admin,superadmin']], function ($routes) {
     $routes->get('/', 'Maintenance::index');
     $routes->get('create', 'Maintenance::create');
     $routes->post('store', 'Maintenance::store');
@@ -101,11 +108,11 @@ $routes->group('maintenance', ['filter' => ['auth','role:admin,superadmin']], fu
     $routes->get('tracking', 'Maintenance::tracking');
 });
 
-$routes->get('maintenance/get-asset-detail/(:num)', 'Maintenance::getAssetDetail/$1', ['filter' => ['auth','role:admin,superadmin']]);
-$routes->get('maintenance/report/(:num)', 'Maintenance::downloadReport/$1', ['filter' => ['auth','role:admin,superadmin']]);
+$routes->get('maintenance/get-asset-detail/(:num)', 'Maintenance::getAssetDetail/$1', ['filter' => ['auth', 'role:admin,superadmin']]);
+$routes->get('maintenance/report/(:num)', 'Maintenance::downloadReport/$1', ['filter' => ['auth', 'role:admin,superadmin']]);
 
 // ========== TEKNISI ==========
-$routes->group('teknisi', ['filter' => ['auth','role:teknisi']], function ($routes) {
+$routes->group('teknisi', ['filter' => ['auth', 'role:teknisi']], function ($routes) {
     $routes->get('list', 'Teknisi::dashboard');
     $routes->get('detail/(:num)', 'Teknisi::detail/$1');
     $routes->post('update-status', 'Teknisi::updateStatus');
@@ -115,7 +122,7 @@ $routes->group('teknisi', ['filter' => ['auth','role:teknisi']], function ($rout
 });
 
 // ========== NOTIFICATIONS ==========
-$routes->group('notifications', ['filter' => 'auth'], function($routes) {
+$routes->group('notifications', ['filter' => 'auth'], function ($routes) {
     $routes->get('unread-count', 'Notifications::unreadCount');
     $routes->get('latest', 'Notifications::latest');
     $routes->post('mark-all-read', 'Notifications::markAllRead');
@@ -171,12 +178,8 @@ $routes->group('users', ['filter' => ['auth', 'role:superadmin']], function ($ro
 });
 
 // Alternate admin group
-$routes->group('admin', ['filter' => ['auth','role:superadmin']], static function ($routes) {
+$routes->group('admin', ['filter' => ['auth', 'role:superadmin']], static function ($routes) {
     $routes->get('users', 'Users::index');
     $routes->get('users/create', 'Users::create');
     $routes->post('users/store', 'Users::store');
 });
-
-// IMPORT ASSETS
-$routes->post('assets/import', 'AssetController::import', ['filter' => 'auth']);
-$routes->get('assets/template', 'AssetController::template', ['filter' => 'auth']);
